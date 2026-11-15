@@ -177,11 +177,6 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
     Future.delayed(const Duration(seconds: 1), () async {
       if (!mounted) return;
 
-      // Tamamlanan oyun sayısını kaydet (puanlama dialog'u için).
-      await RateAppService.recordGameCompleted();
-
-      if (!mounted) return;
-
       final deck = context.read<CurrentDeckCubit>().state;
       if (deck != null &&
           (deck.isAdDeck || deck.isPremium) &&
@@ -194,6 +189,10 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
 
       final results = context.read<ResultCubit>().state;
       final correctCount = results.where((r) => r.isCorrect).length;
+
+      // Tamamlanan oyun + son tur doğru sayısı (puanlama ve reklam politikası).
+      await RateAppService.recordGameCompleted(correctCount: correctCount);
+      if (!mounted) return;
       final passCount = results.length - correctCount;
       sl<AnalyticsService>().logGameFinished(
         deckName: deck?.deckName ?? 'unknown',
