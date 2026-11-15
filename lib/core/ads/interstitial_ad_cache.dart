@@ -180,6 +180,8 @@ class InterstitialAdCache {
     void settle() {
       if (settled) return;
       settled = true;
+      // Aralık reklam kapandığı andan sayılır.
+      AdPolicy.markFullScreenAdShown();
       unawaited(AdExitTracker.markFinished());
       onDone();
     }
@@ -243,6 +245,8 @@ class InterstitialAdCache {
     void settle(bool shown) {
       if (settled) return;
       settled = true;
+      // Aralık reklam kapandığı andan sayılır.
+      AdPolicy.markFullScreenAdShown();
       unawaited(AdExitTracker.markFinished());
       onDone();
       if (!completer.isCompleted) completer.complete(shown);

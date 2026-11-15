@@ -10,7 +10,8 @@ class AdPolicy {
 
   static DateTime? get lastFullScreenAdAt => _lastFullScreenAdAt;
 
-  /// Interstitial veya rewarded tam ekran açıldığında çağrılır.
+  /// Interstitial veya rewarded tam ekran açıldığında ve kapandığında
+  /// çağrılır; aralık son kapanıştan itibaren sayılır.
   static void markFullScreenAdShown([DateTime? at]) {
     _lastFullScreenAdAt = at ?? DateTime.now();
   }

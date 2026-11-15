@@ -128,6 +128,8 @@ class RewardedAdCache {
     void settle() {
       if (settled) return;
       settled = true;
+      // Aralık reklam kapandığı andan sayılır.
+      AdPolicy.markFullScreenAdShown();
       unawaited(AdExitTracker.markFinished());
       onDone();
       if (!completer.isCompleted) completer.complete(rewarded);
