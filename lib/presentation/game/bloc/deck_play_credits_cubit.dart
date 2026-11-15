@@ -13,6 +13,11 @@ class DeckPlayCreditsCubit extends Cubit<Map<String, int>> {
     emit({...state, deckName: DeckPlayAccessPolicy.roundsPerAd});
   }
 
+  /// VIP deste için reklamla kazanılan deneme turu.
+  void grantVipTrial(String deckName) {
+    emit({...state, deckName: DeckPlayAccessPolicy.vipTrialRounds});
+  }
+
   void consumeRound(String deckName) {
     final current = creditsFor(deckName);
     if (current <= 0) return;

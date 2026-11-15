@@ -9,13 +9,14 @@ import 'package:ben_kimim/core/configs/ads/admob_ids.dart';
 import 'package:ben_kimim/core/configs/theme/app_color.dart';
 import 'package:ben_kimim/domain/deck/entity/deck.dart';
 import 'package:ben_kimim/domain/deck/policy/deck_play_access.dart';
-import 'package:ben_kimim/presentation/bottom_nav/bloc/bottom_nav_cubit.dart';
+import 'package:ben_kimim/core/config/remote_config_service.dart';
 import 'package:ben_kimim/presentation/game/bloc/current_deck_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/deck_play_credits_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/display_current_card_list_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/timer_cubit.dart';
 import 'package:ben_kimim/presentation/phone_to_forhead/page/phone_to_forhead.dart';
 import 'package:ben_kimim/presentation/premium/bloc/is_user_premium_cubit.dart';
+import 'package:ben_kimim/presentation/premium/page/premium.dart';
 import 'package:ben_kimim/service_locator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -84,6 +85,31 @@ class _DeckFlipState extends State<DeckFlip>
     if (!mounted) return;
     setState(() => _isShowingRewarded = false);
 
+    if (!rewarded) return;
+
+    await context
+        .read<DisplayCurrentCardListCubit>()
+        .loadCardNames(widget.deck.namesFilePath);
+    if (!mounted) return;
+    await _startGameWithInterstitialPolicy();
+  }
+
+  /// VIP destede reklam izleyip 1 deneme turu.
+  Future<void> _startVipTrial() async {
+    if (_isShowingRewarded) return;
+    setState(() => _isShowingRewarded = true);
+
+    final creditsCubit = context.read<DeckPlayCreditsCubit>();
+    final deckName = widget.deck.deckName;
+
+    final rewarded = await DeckRewardedAdHelper.watchForVipTrial(
+      context: context,
+      onReward: () => creditsCubit.grantVipTrial(deckName),
+      deckName: deckName,
+    );
+
+    if (!mounted) return;
+    setState(() => _isShowingRewarded = false);
     if (!rewarded) return;
 
     await context
@@ -470,6 +496,65 @@ class _DeckFlipState extends State<DeckFlip>
   }
 
   Widget _buildButtons() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildMainButtons(),
+        _buildVipTrialButton(),
+      ],
+    );
+  }
+
+  Widget _buildVipTrialButton() {
+    return BlocBuilder<IsUserPremiumCubit, bool>(
+      builder: (context, _) {
+        return BlocBuilder<DeckPlayCreditsCubit, Map<String, int>>(
+          builder: (context, _) {
+            if (_playAccess(context) != DeckPlayAccess.showVip ||
+                !RemoteConfigService.vipTrialRewardedEnabled) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: EdgeInsets.only(left: 24.w, right: 24.w, bottom: 16.h),
+              child: GestureDetector(
+                onTap: _startVipTrial,
+                child: Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(vertical: 10.h),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [_adGradientStart, _adGradientEnd],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(color: Colors.white, width: 2.sp),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AdWatchIconButton(size: 22.sp),
+                      SizedBox(width: 6.w),
+                      Text(
+                        'Reklam izle, 1 tur dene',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 17.sp,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildMainButtons() {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 16.h),
       child: Row(
@@ -542,10 +627,10 @@ class _DeckFlipState extends State<DeckFlip>
                         sl<AnalyticsService>().logVipLockedTap(
                           deckName: widget.deck.deckName,
                         );
-                        final cubit = context.read<BottomNavCubit>();
-                        Navigator.of(context).pop();
-                        await Future.delayed(const Duration(milliseconds: 300));
-                        cubit.changePage(0, premiumSource: 'vip_locked');
+                        await PremiumPage.showModal(
+                          context,
+                          source: 'vip_locked',
+                        );
                         return;
                       }
 
@@ -592,7 +677,7 @@ class _DeckFlipState extends State<DeckFlip>
                       ],
                       Text(
                         showVIP
-                            ? 'VIP Satın Al'
+                            ? 'VIP Ol'
                             : showWatchAd
                                 ? 'Reklam İzle Oyna'
                                 : 'Oyna!',

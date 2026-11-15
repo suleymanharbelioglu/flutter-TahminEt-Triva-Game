@@ -432,6 +432,20 @@ class AnalyticsService {
     );
   }
 
+  Future<void> logVipTrialStarted({required String deckName}) {
+    return logEvent(
+      'vip_trial_started',
+      parameters: {'deck_name': _truncate(deckName)},
+    );
+  }
+
+  Future<void> logVipTrialFinished({required String deckName}) {
+    return logEvent(
+      'vip_trial_finished',
+      parameters: {'deck_name': _truncate(deckName)},
+    );
+  }
+
   Future<void> logDeckPlayBlocked({
     required String deckName,
     required String reason,

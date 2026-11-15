@@ -184,9 +184,12 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
 
       final deck = context.read<CurrentDeckCubit>().state;
       if (deck != null &&
-          deck.isAdDeck &&
+          (deck.isAdDeck || deck.isPremium) &&
           !context.read<IsUserPremiumCubit>().state) {
         context.read<DeckPlayCreditsCubit>().consumeRound(deck.deckName);
+        if (deck.isPremium) {
+          sl<AnalyticsService>().logVipTrialFinished(deckName: deck.deckName);
+        }
       }
 
       final results = context.read<ResultCubit>().state;

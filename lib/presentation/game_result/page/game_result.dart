@@ -22,6 +22,7 @@ import 'package:ben_kimim/presentation/phone_to_forhead/page/phone_to_forhead.da
 import 'package:ben_kimim/presentation/no_internet/bloc/internet_connection_cubit.dart';
 import 'package:ben_kimim/presentation/no_internet/bloc/internet_connection_state.dart';
 import 'package:ben_kimim/presentation/premium/bloc/is_user_premium_cubit.dart';
+import 'package:ben_kimim/presentation/premium/page/premium.dart';
 import 'package:ben_kimim/service_locator.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -173,6 +174,12 @@ class _GameResultPageState extends State<GameResultPage> {
           : 'unknown',
     );
 
+    // VIP deste deneme turu bitti: tekrar oynamak yerine paywall.
+    if (_playAccess(context) == DeckPlayAccess.showVip) {
+      await PremiumPage.showModal(context, source: 'vip_trial_result');
+      return;
+    }
+
     if (_playAccess(context) == DeckPlayAccess.watchRewarded) {
       setState(() => _isShowingRewarded = true);
 
@@ -316,8 +323,13 @@ class _GameResultPageState extends State<GameResultPage> {
   Widget _buildPlayAgainButton(BuildContext context) {
     return BlocBuilder<DeckPlayCreditsCubit, Map<String, int>>(
       builder: (context, _) {
-        final needsAd = _playAccess(context) == DeckPlayAccess.watchRewarded;
-        final label = needsAd ? 'Reklam İzle Oyna' : 'Tekrar Oyna';
+        final access = _playAccess(context);
+        final needsAd = access == DeckPlayAccess.watchRewarded;
+        final label = access == DeckPlayAccess.showVip
+            ? 'Tüm desteleri aç'
+            : needsAd
+                ? 'Reklam İzle Oyna'
+                : 'Tekrar Oyna';
 
         return Padding(
           padding: EdgeInsets.all(16.r),

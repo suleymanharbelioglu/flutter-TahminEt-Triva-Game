@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:ben_kimim/core/ads/ad_exit_tracker.dart';
+import 'package:ben_kimim/core/ads/ad_load_backoff.dart';
+import 'package:ben_kimim/core/ads/ad_policy.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
 import 'package:ben_kimim/service_locator.dart';
 import 'package:flutter/foundation.dart';
@@ -8,9 +10,16 @@ import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 /// Rewarded reklamı önceden yükler; tam izlenince [onReward] çağrılır.
+/// Yükleme hatasında [AdLoadBackoff] ile yeniden dener (5'te durur,
+/// arka planda denemez).
 class RewardedAdCache {
   RewardedAd? _ad;
   bool _loading = false;
+  Timer? _retryTimer;
+  int _failures = 0;
+
+  /// Son yükleme hatası (`load_error_<kod>`); başarıda temizlenir.
+  String? lastLoadError;
 
   bool get isReady => _ad != null;
 
@@ -24,7 +33,8 @@ class RewardedAdCache {
     if (isReady) return true;
     if (adUnitId.isEmpty) return false;
 
-    preload(adUnitId);
+    // Kullanıcı reklam istedi: backoff beklemesini atla.
+    preload(adUnitId, force: true);
     final deadline = DateTime.now().add(timeout);
 
     while (DateTime.now().isBefore(deadline)) {
@@ -38,9 +48,16 @@ class RewardedAdCache {
     return isReady;
   }
 
-  void preload(String adUnitId) {
+  /// [force] backoff beklemesini iptal edip hemen dener.
+  void preload(String adUnitId, {bool force = false}) {
     if (adUnitId.isEmpty) return;
     if (_loading || _ad != null) return;
+    if (force) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+    }
+    if (_retryTimer != null) return;
+    if (_failures >= AdLoadBackoff.delays.length) _failures = 0;
 
     _loading = true;
     RewardedAd.load(
@@ -58,20 +75,38 @@ class RewardedAdCache {
             );
           };
           _ad = ad;
+          _failures = 0;
+          lastLoadError = null;
           if (kDebugMode) {
             debugPrint('Rewarded loaded: adUnitId=$adUnitId');
           }
         },
         onAdFailedToLoad: (error) {
           _loading = false;
+          _failures++;
+          lastLoadError = AdLoadBackoff.errorReason(error.code);
           if (kDebugMode) {
             debugPrint(
-              'Rewarded preload failed: adUnitId=$adUnitId code=${error.code} message=${error.message}',
+              'Rewarded preload failed #$_failures: adUnitId=$adUnitId code=${error.code} message=${error.message}',
             );
           }
+          _scheduleRetry(adUnitId);
         },
       ),
     );
+  }
+
+  void _scheduleRetry(String adUnitId) {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    final delay = AdLoadBackoff.delayAfter(_failures);
+    if (delay == null) return;
+    _retryTimer = Timer(delay, () {
+      _retryTimer = null;
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state != null && state != AppLifecycleState.resumed) return;
+      preload(adUnitId);
+    });
   }
 
   /// Reklam hazırsa gösterir. Ödül kazanılırsa true döner.
@@ -98,6 +133,7 @@ class RewardedAdCache {
       if (!completer.isCompleted) completer.complete(rewarded);
     }
 
+    AdPolicy.markFullScreenAdShown();
     unawaited(
       AdExitTracker.markShowing(
         format: 'rewarded',
@@ -139,6 +175,8 @@ class RewardedAdCache {
   }
 
   void dispose() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _ad?.dispose();
     _ad = null;
     _loading = false;

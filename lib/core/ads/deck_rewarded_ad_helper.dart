@@ -88,4 +88,73 @@ class DeckRewardedAdHelper {
     cache.preload(AdMobIds.deckRewarded);
     return true;
   }
+
+  /// VIP destede 1 deneme turu için rewarded. Reklam yoksa tur verilmez,
+  /// "Şu an reklam yok" gösterilir. Ödül alınırsa true döner.
+  static Future<bool> watchForVipTrial({
+    required BuildContext context,
+    required VoidCallback onReward,
+    required String deckName,
+  }) async {
+    if (!context.mounted) return false;
+    const placement = 'vip_trial';
+
+    final cache = AppRewardedAds.deckUnlock;
+    final analytics = sl<AnalyticsService>();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+
+    final navigator = Navigator.of(context);
+    navigator.push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        barrierDismissible: false,
+        barrierColor: Colors.black.withValues(alpha: 0.45),
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, __, ___) => const RewardedAdLoadingPage(),
+      ),
+    );
+
+    final ready = await cache.waitUntilReady(
+      AdMobIds.deckRewarded,
+      timeout: loadTimeout,
+    );
+
+    if (context.mounted) {
+      navigator.pop();
+    }
+
+    if (!ready) {
+      await analytics.logAdsFailed(
+        format: _format,
+        placement: placement,
+        reason: cache.lastLoadError ?? 'load_timeout',
+      );
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('Şu an reklam yok. Biraz sonra tekrar dene.')),
+      );
+      return false;
+    }
+
+    await analytics.logAdsShown(format: _format, placement: placement);
+    final watched = await cache.showIfReady(
+      onReward: onReward,
+      onDone: () => cache.preload(AdMobIds.deckRewarded),
+      placement: placement,
+    );
+    await analytics.logRewardedAdWatched(
+      placement: placement,
+      earnedReward: watched,
+    );
+    if (watched) {
+      await analytics.logVipTrialStarted(deckName: deckName);
+    } else {
+      await analytics.logAdsIncomplete(
+        format: _format,
+        placement: placement,
+        reason: 'closed_without_reward',
+      );
+    }
+    return watched;
+  }
 }
