@@ -161,6 +161,7 @@ class PremiumInfoPage extends StatelessWidget {
           'weekly_premium',
           'monthly_premium',
           'yearly_premium',
+          'lifetime_vip',
         ],
       );
       return result.fold(
@@ -198,8 +199,10 @@ class PremiumInfoPage extends StatelessWidget {
           _infoBulletCheck("Bütün destelere sınırsız erişim"),
           SizedBox(height: 25.h),
           _infoBulletInfo(_getRenewText(purchase.productId)),
-          SizedBox(height: 15.h),
-          _buildManageSubscriptionLink(),
+          if (purchase.isSubscription) ...[
+            SizedBox(height: 15.h),
+            _buildManageSubscriptionLink(),
+          ],
           SizedBox(height: 20.h),
         ],
       ),
@@ -346,6 +349,8 @@ class PremiumInfoPage extends StatelessWidget {
         return 'Aylık Üyelik';
       case 'yearly_premium':
         return 'Yıllık Üyelik';
+      case 'lifetime_vip':
+        return 'Ömür Boyu VIP';
       default:
         return 'Premium Üyelik';
     }
@@ -359,6 +364,8 @@ class PremiumInfoPage extends StatelessWidget {
         return "Üyeliğiniz iptal edilmediği sürece aylık olarak yenilenir.";
       case 'yearly_premium':
         return "Üyeliğiniz iptal edilmediği sürece yıllık olarak yenilenir.";
+      case 'lifetime_vip':
+        return "Tek seferlik ödeme yaptınız. VIP erişiminiz süresizdir, yenilenmez.";
       default:
         return "Üyeliğiniz iptal edilmediği sürece yenilenmeye devam eder.";
     }

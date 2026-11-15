@@ -24,6 +24,9 @@ abstract class RevenueCatPurchaseService {
 class RevenueCatPurchaseServiceImpl implements RevenueCatPurchaseService {
   static const _preferredEntitlementIds = {'VIP', 'premium'};
 
+  /// Mağazada / offering'de bulunmayabilen ürünler; eksikse sessizce atlanır.
+  static const _optionalBaseIds = {'lifetime_vip', 'monthly_premium'};
+
   final Map<void Function(PurchaseModel), void Function(CustomerInfo)>
       _listenerMap = {};
 
@@ -47,7 +50,9 @@ class RevenueCatPurchaseServiceImpl implements RevenueCatPurchaseService {
       }
     }
 
-    final missing = baseProductIds.where((id) => !byBaseId.containsKey(id));
+    final missing = baseProductIds.where(
+      (id) => !byBaseId.containsKey(id) && !_optionalBaseIds.contains(id),
+    );
     if (missing.isNotEmpty) {
       throw StateError(
         'Store ürünleri içinde eksik ürün var: ${missing.join(', ')}',
@@ -81,7 +86,9 @@ class RevenueCatPurchaseServiceImpl implements RevenueCatPurchaseService {
         }
       }
 
-      final missing = baseProductIds.where((id) => !byBaseId.containsKey(id));
+      final missing = baseProductIds.where(
+        (id) => !byBaseId.containsKey(id) && !_optionalBaseIds.contains(id),
+      );
       if (missing.isNotEmpty) {
         final products = await _loadViaProductsFallback(baseProductIds);
         return Right(products);
@@ -143,7 +150,7 @@ class RevenueCatPurchaseServiceImpl implements RevenueCatPurchaseService {
         productId: baseProductId,
         isActive: fromInfo.isActive,
         purchaseDate: DateTime.now(),
-        isSubscription: true,
+        isSubscription: baseProductId != PurchaseModel.lifetimeProductId,
       );
 
       if (!model.isActive) {

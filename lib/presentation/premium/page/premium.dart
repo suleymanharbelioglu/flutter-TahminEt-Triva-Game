@@ -154,18 +154,21 @@ class PremiumPage extends StatelessWidget {
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(16.r),
                                     border: Border.all(
-                                      color: Colors.orange.withValues(alpha: 0.25),
+                                      color:
+                                          Colors.orange.withValues(alpha: 0.25),
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.04),
+                                        color: Colors.black
+                                            .withValues(alpha: 0.04),
                                         blurRadius: 10,
                                         offset: const Offset(0, 3),
                                       ),
                                     ],
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: [
                                       Row(
                                         children: [
@@ -204,12 +207,15 @@ class PremiumPage extends StatelessWidget {
                                             .checkPremiumStatus(),
                                         style: OutlinedButton.styleFrom(
                                           side: BorderSide(
-                                            color: AppColors.primary.withValues(alpha: 0.35),
+                                            color: AppColors.primary
+                                                .withValues(alpha: 0.35),
                                           ),
                                           shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(12.r),
+                                            borderRadius:
+                                                BorderRadius.circular(12.r),
                                           ),
-                                          padding: EdgeInsets.symmetric(vertical: 10.h),
+                                          padding: EdgeInsets.symmetric(
+                                              vertical: 10.h),
                                         ),
                                         child: Text(
                                           'Tekrar dene',
@@ -290,7 +296,7 @@ class _HeaderSection extends StatelessWidget {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 12.w),
           child: Text(
-            'Hizmet: Tahmin Et VIP — otomatik yenilenen abonelik. Her dönemde: tüm destelere erişim ve reklamsız kullanım.',
+            'Tahmin Et VIP: tüm destelere erişim ve reklamsız kullanım. Abonelik veya tek seferlik ödeme seçebilirsiniz.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14.sp,
@@ -353,10 +359,14 @@ class _PlansSection extends StatelessWidget {
     return dotParts.isNotEmpty ? dotParts.last : beforeColon;
   }
 
-  ProductEntity _findProduct(List<ProductEntity> products, String baseProductId) {
-    return products.firstWhere(
-      (p) => _normalizeId(p.productId) == baseProductId,
-    );
+  ProductEntity? _findProduct(
+    List<ProductEntity> products,
+    String baseProductId,
+  ) {
+    for (final p in products) {
+      if (_normalizeId(p.productId) == baseProductId) return p;
+    }
+    return null;
   }
 
   String _getTitle(String productId) {
@@ -367,6 +377,8 @@ class _PlansSection extends StatelessWidget {
         return 'Aylık Üyelik';
       case 'yearly_premium':
         return 'Yıllık Üyelik';
+      case 'lifetime_vip':
+        return 'Ömür Boyu VIP';
       default:
         return '';
     }
@@ -374,6 +386,9 @@ class _PlansSection extends StatelessWidget {
 
   /// App Store 3.1.2(c): abonelik başlığı mümkünse mağazadaki IAP adıyla aynı olmalı.
   String _subscriptionDisplayTitle(ProductEntity p) {
+    if (_normalizeId(p.productId) == 'lifetime_vip') {
+      return _getTitle(p.productId);
+    }
     final fromStore = p.title.trim();
     if (fromStore.isNotEmpty) return fromStore;
     return _getTitle(p.productId);
@@ -388,6 +403,8 @@ class _PlansSection extends StatelessWidget {
         return 'Süre: 1 ay · otomatik yenilenir';
       case 'yearly_premium':
         return 'Süre: 1 yıl · otomatik yenilenir';
+      case 'lifetime_vip':
+        return 'Tek seferlik ödeme · süresiz erişim';
       default:
         return '';
     }
@@ -472,7 +489,8 @@ class _PlansSection extends StatelessWidget {
                 ),
                 SizedBox(height: 12.h),
                 ElevatedButton(
-                  onPressed: () => context.read<LoadProductsCubit>().loadProducts(),
+                  onPressed: () =>
+                      context.read<LoadProductsCubit>().loadProducts(),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     padding: EdgeInsets.symmetric(vertical: 12.h),
@@ -500,67 +518,47 @@ class _PlansSection extends StatelessWidget {
               context.watch<PurchaseCubit>().state is PurchaseInProgress;
 
           final weekly = _findProduct(products, 'weekly_premium');
-          final monthly = _findProduct(products, 'monthly_premium');
           final yearly = _findProduct(products, 'yearly_premium');
+          // Ömür boyu isteğe bağlı: yoksa yalnızca yıllık + haftalık görünür.
+          final lifetime = _findProduct(products, 'lifetime_vip');
+          // Aylık plan kodda duruyor ama paywall'da gösterilmiyor.
 
-          // İlk kez açılışta seçili plan yoksa, mağazadan gelen gerçek ID ile seç.
+          // Sıra: ömür boyu, yıllık, haftalık. Varsayılan seçim listedeki ilk plan.
+          final plans = <ProductEntity>[
+            if (lifetime != null) lifetime,
+            if (yearly != null) yearly,
+            if (weekly != null) weekly,
+          ];
+          if (plans.isEmpty) return const SizedBox.shrink();
+
           if (selectedProductId == null) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (context.read<SelectedPlanCubit>().state == null) {
-                context.read<SelectedPlanCubit>().selectPlan(weekly.productId);
+                context.read<SelectedPlanCubit>().selectPlan(
+                      plans.first.productId,
+                    );
               }
             });
           }
 
-          final weeklyPriceText = weekly.price;
-          final monthlyPriceText = monthly.price;
-          final yearlyPriceText = yearly.price;
-
-          final yearlyUnit = _yearlyPerMonthLine(yearly);
           return Column(
             children: [
-              PlanTile(
-                title: _subscriptionDisplayTitle(weekly),
-                periodLine: _periodLine(weekly.productId),
-                unitPriceLine: null,
-                price: weeklyPriceText,
-                selected: selectedProductId == weekly.productId,
-                onTap: () {
-                  if (!isPurchasing) {
-                    context
-                        .read<SelectedPlanCubit>()
-                        .selectPlan(weekly.productId);
-                  }
-                },
-              ),
-              PlanTile(
-                title: _subscriptionDisplayTitle(monthly),
-                periodLine: _periodLine(monthly.productId),
-                unitPriceLine: null,
-                price: monthlyPriceText,
-                selected: selectedProductId == monthly.productId,
-                onTap: () {
-                  if (!isPurchasing) {
-                    context
-                        .read<SelectedPlanCubit>()
-                        .selectPlan(monthly.productId);
-                  }
-                },
-              ),
-              PlanTile(
-                title: _subscriptionDisplayTitle(yearly),
-                periodLine: _periodLine(yearly.productId),
-                unitPriceLine: yearlyUnit,
-                price: yearlyPriceText,
-                selected: selectedProductId == yearly.productId,
-                onTap: () {
-                  if (!isPurchasing) {
-                    context
-                        .read<SelectedPlanCubit>()
-                        .selectPlan(yearly.productId);
-                  }
-                },
-              ),
+              for (final plan in plans)
+                PlanTile(
+                  title: _subscriptionDisplayTitle(plan),
+                  periodLine: _periodLine(plan.productId),
+                  unitPriceLine:
+                      plan == yearly ? _yearlyPerMonthLine(plan) : null,
+                  price: plan.price,
+                  selected: selectedProductId == plan.productId,
+                  onTap: () {
+                    if (!isPurchasing) {
+                      context
+                          .read<SelectedPlanCubit>()
+                          .selectPlan(plan.productId);
+                    }
+                  },
+                ),
             ],
           );
         }
@@ -699,7 +697,8 @@ class _LegalLinksCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final termsUrl = Platform.isIOS ? LegalUrls.appleStandardEula : LegalUrls.termsOfUse;
+    final termsUrl =
+        Platform.isIOS ? LegalUrls.appleStandardEula : LegalUrls.termsOfUse;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
       decoration: BoxDecoration(
@@ -813,8 +812,14 @@ class _PaymentInfoText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selected = context.watch<SelectedPlanCubit>().state;
+    final isLifetime = selected != null &&
+        selected.split(':').first.split('.').last == 'lifetime_vip';
+    final text = isLifetime
+        ? "Tek seferlik ödeme. Abonelik değildir, yenilenmez. Fiyat App Store veya Google Play’de görünen güncel tutardır; ödeme satın alma onayından sonra hesabınızdan tahsil edilir."
+        : "Fiyatlar App Store veya Google Play’de görünen güncel tutardır. Satın alma onayından sonra ödeme hesabınızdan tahsil edilir. Abonelik, seçtiğiniz dönem sonunda otomatik yenilenir; iptal ve yönetim için mağaza hesabınızı kullanın.";
     return Text(
-      "Fiyatlar App Store veya Google Play’de görünen güncel tutardır. Satın alma onayından sonra ödeme hesabınızdan tahsil edilir. Abonelik, seçtiğiniz dönem sonunda otomatik yenilenir; iptal ve yönetim için mağaza hesabınızı kullanın.",
+      text,
       textAlign: TextAlign.center,
       style:
           TextStyle(fontSize: 13.sp, height: 1.4, color: Colors.grey.shade800),
@@ -892,7 +897,8 @@ class _StartButtonState extends State<_StartButton>
           builder: (context, purchaseState) {
             final isLoading = purchaseState is PurchaseInProgress;
             final selectedProductId = context.watch<SelectedPlanCubit>().state;
-            final canStart = productsReady && selectedProductId != null && !isLoading;
+            final canStart =
+                productsReady && selectedProductId != null && !isLoading;
 
             return AnimatedBuilder(
               animation: _pulse,

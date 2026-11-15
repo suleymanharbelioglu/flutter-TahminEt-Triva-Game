@@ -2,6 +2,8 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 
 /// PURCHASE MODEL — data katmanı (CustomerInfo mapping).
 class PurchaseModel {
+  static const String lifetimeProductId = 'lifetime_vip';
+
   final String productId;
   final bool isActive;
   final DateTime purchaseDate;
@@ -32,8 +34,13 @@ class PurchaseModel {
     }
 
     if (chosenBaseId.isEmpty) {
-      final activeBaseIds = info.activeSubscriptions.map(baseId).toSet();
+      final activeBaseIds = {
+        ...info.activeSubscriptions.map(baseId),
+        ...info.nonSubscriptionTransactions
+            .map((t) => baseId(t.productIdentifier)),
+      };
       const priority = <String>[
+        lifetimeProductId,
         'yearly_premium',
         'monthly_premium',
         'weekly_premium',
@@ -54,7 +61,7 @@ class PurchaseModel {
       productId: isActive ? chosenBaseId : '',
       isActive: isActive,
       purchaseDate: DateTime.now(),
-      isSubscription: true,
+      isSubscription: chosenBaseId != lifetimeProductId,
     );
   }
 }

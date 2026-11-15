@@ -12,6 +12,7 @@ class LoadProductsCubit extends Cubit<LoadProductsState> {
     'weekly_premium',
     'monthly_premium',
     'yearly_premium',
+    'lifetime_vip',
   ];
 
   Future<void> loadProducts() async {
