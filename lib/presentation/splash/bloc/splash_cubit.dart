@@ -57,9 +57,6 @@ class SplashCubit extends Cubit<SplashState> {
         cizgiFilmAnimeDecksCubit.loadCizgiFilmAnimeDecks()
       ]);
 
-      // Minimum yükleme süresi bekle (kullanıcı deneyimi için)
-      await Future.delayed(const Duration(seconds: 3));
-
       // 3. Başarılı, navigasyon durumunu yay
       emit(SplashNavigate());
     } catch (e) {
