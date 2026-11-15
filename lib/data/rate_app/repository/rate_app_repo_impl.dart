@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract class RateAppPrefsService {
   Future<int> getGamesCompleted();
   Future<void> incrementGamesCompleted();
+  Future<int> getLastCorrectCount();
+  Future<void> setLastCorrectCount(int count);
   Future<bool> hasRated();
   Future<void> markRated();
   Future<DateTime?> getLastPromptAt();
@@ -14,6 +16,7 @@ class RateAppPrefsServiceImpl implements RateAppPrefsService {
   static const _kGamesCompleted = 'rate_app_games_completed';
   static const _kLastPromptMs = 'rate_app_last_prompt_ms';
   static const _kDidRate = 'rate_app_did_rate';
+  static const _kLastCorrect = 'rate_app_last_correct';
 
   Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
@@ -28,6 +31,18 @@ class RateAppPrefsServiceImpl implements RateAppPrefsService {
     final prefs = await _prefs;
     final current = prefs.getInt(_kGamesCompleted) ?? 0;
     await prefs.setInt(_kGamesCompleted, current + 1);
+  }
+
+  @override
+  Future<int> getLastCorrectCount() async {
+    final prefs = await _prefs;
+    return prefs.getInt(_kLastCorrect) ?? 0;
+  }
+
+  @override
+  Future<void> setLastCorrectCount(int count) async {
+    final prefs = await _prefs;
+    await prefs.setInt(_kLastCorrect, count);
   }
 
   @override
@@ -67,6 +82,13 @@ class RateAppRepoImpl implements RateAppRepository {
 
   @override
   Future<void> incrementGamesCompleted() => _source.incrementGamesCompleted();
+
+  @override
+  Future<int> getLastCorrectCount() => _source.getLastCorrectCount();
+
+  @override
+  Future<void> setLastCorrectCount(int count) =>
+      _source.setLastCorrectCount(count);
 
   @override
   Future<bool> hasRated() => _source.hasRated();

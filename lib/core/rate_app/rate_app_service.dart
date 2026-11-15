@@ -2,6 +2,7 @@ import 'package:ben_kimim/domain/rate_app/repository/rate_app_repository.dart';
 import 'package:ben_kimim/domain/rate_app/usecase/rate_app_usecases.dart';
 import 'package:ben_kimim/service_locator.dart';
 import 'package:flutter/material.dart';
+import 'package:in_app_review/in_app_review.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
@@ -14,8 +15,8 @@ class RateAppService {
   static const String iosAppStoreId =
       String.fromEnvironment('APPSTORE_APP_ID', defaultValue: '');
 
-  static Future<void> recordGameCompleted() {
-    return sl<RecordGameCompletedUseCase>().call();
+  static Future<void> recordGameCompleted({int correctCount = 0}) {
+    return sl<RecordGameCompletedUseCase>().call(params: correctCount);
   }
 
   static Future<bool> hasRated() {
@@ -41,27 +42,53 @@ class RateAppService {
       source: force ? 'manual' : 'auto',
     );
 
-    final result = await showModalBottomSheet<_RateSheetResult>(
+    // 0 = kapatıldı, 1-5 = seçilen yıldız.
+    final stars = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: false,
       backgroundColor: Colors.transparent,
       builder: (_) => const _RateAppSheet(),
     );
 
-    if (result == null || result == _RateSheetResult.dismissed) {
+    if (stars == null || stars == 0) {
       sl<AnalyticsService>().logRatePromptAction(action: 'dismissed');
       await sl<MarkRatePromptDismissedUseCase>().call();
       return true;
     }
 
-    if (result == _RateSheetResult.rated) {
-      sl<AnalyticsService>().logRatePromptAction(action: 'rated');
-      await sl<MarkAppRatedUseCase>().call();
-      await openStoreReview(context);
+    if (stars <= 3) {
+      sl<AnalyticsService>().logRatePromptAction(action: 'low_rating');
+      await sl<MarkRatePromptDismissedUseCase>().call();
+      if (context.mounted) {
+        _toast(context, 'Geri bildirimin için teşekkürler!');
+      }
       return true;
     }
 
-    return false;
+    sl<AnalyticsService>().logRatePromptAction(action: 'rated');
+    await sl<MarkAppRatedUseCase>().call();
+    if (force) {
+      // Kullanıcı puanlamayı kendisi açtı: doğrudan mağaza sayfası.
+      if (context.mounted) await openStoreReview(context);
+    } else if (context.mounted) {
+      await _requestNativeReview(context);
+    }
+    return true;
+  }
+
+  static Future<void> _requestNativeReview(BuildContext context) async {
+    try {
+      final review = InAppReview.instance;
+      if (await review.isAvailable()) {
+        await review.requestReview();
+      } else {
+        await review.openStoreListing(
+          appStoreId: iosAppStoreId.trim().isEmpty ? null : iosAppStoreId,
+        );
+      }
+    } catch (_) {
+      if (context.mounted) await openStoreReview(context);
+    }
   }
 
   static Future<void> openStoreReview(BuildContext context) async {
@@ -110,8 +137,6 @@ class RateAppService {
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 }
-
-enum _RateSheetResult { rated, dismissed }
 
 class _RateAppSheet extends StatelessWidget {
   const _RateAppSheet();
@@ -165,7 +190,7 @@ class _RateAppSheet extends StatelessWidget {
                   IconButton(
                     tooltip: 'Kapat',
                     onPressed: () =>
-                        Navigator.of(context).pop(_RateSheetResult.dismissed),
+                        Navigator.of(context).pop(0),
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],
@@ -183,7 +208,7 @@ class _RateAppSheet extends StatelessWidget {
                   children: List.generate(5, (i) {
                     return IconButton(
                       onPressed: () {
-                        Navigator.of(context).pop(_RateSheetResult.rated);
+                        Navigator.of(context).pop(i + 1);
                       },
                       iconSize: 36,
                       splashRadius: 22,
