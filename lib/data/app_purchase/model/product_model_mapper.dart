@@ -8,6 +8,7 @@ extension ProductModelX on ProductModel {
         description: description,
         price: price,
         rawPrice: rawPrice,
+        currencyCode: currencyCode,
       );
 }
 
@@ -18,5 +19,6 @@ extension ProductEntityX on ProductEntity {
         description: description,
         price: price,
         rawPrice: rawPrice,
+        currencyCode: currencyCode,
       );
 }

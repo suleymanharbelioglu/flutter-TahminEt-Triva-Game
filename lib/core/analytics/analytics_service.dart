@@ -156,6 +156,32 @@ class AnalyticsService {
     );
   }
 
+  /// AdMob `onPaidEvent` → GA4 standart `ad_impression` (reklam geliri).
+  Future<void> logAdImpression({
+    required String format,
+    required String adUnitId,
+    required double valueMicros,
+    required String currencyCode,
+  }) async {
+    try {
+      await _analytics.logAdImpression(
+        adPlatform: 'admob',
+        adSource: 'admob',
+        adFormat: format,
+        adUnitName: adUnitId,
+        value: valueMicros / 1000000,
+        currency: currencyCode,
+      );
+      if (kDebugMode) {
+        debugPrint(
+          'Analytics: ad_impression $format value=${valueMicros / 1000000} $currencyCode',
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('Analytics logAdImpression failed: $e');
+    }
+  }
+
   /// Yükleme / gösterim başarısız.
   Future<void> logAdsFailed({
     required String format,
@@ -274,6 +300,27 @@ class AnalyticsService {
       'purchase_success',
       parameters: {'product_id': _truncate(productId)},
     );
+  }
+
+  /// GA4 standart `purchase` event'i (gelir raporları için).
+  Future<void> logPurchase({
+    required String productId,
+    required double price,
+    required String currency,
+  }) async {
+    if (price <= 0 || currency.isEmpty) return;
+    try {
+      await _analytics.logPurchase(
+        currency: currency,
+        value: price,
+        items: [AnalyticsEventItem(itemId: productId, price: price)],
+      );
+      if (kDebugMode) {
+        debugPrint('Analytics: purchase $productId $price $currency');
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('Analytics logPurchase failed: $e');
+    }
   }
 
   Future<void> logPurchaseFailed({

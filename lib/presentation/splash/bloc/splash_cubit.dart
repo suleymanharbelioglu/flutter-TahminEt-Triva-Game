@@ -1,3 +1,4 @@
+import 'package:ben_kimim/core/config/remote_config_service.dart';
 import 'package:ben_kimim/presentation/all_decks/bloc/bilim_ve_genelk_decks_cubit.dart';
 import 'package:ben_kimim/presentation/all_decks/bloc/canlandir_decks_cubit.dart';
 import 'package:ben_kimim/presentation/all_decks/bloc/ciz_decks_cubit.dart';
@@ -41,6 +42,7 @@ class SplashCubit extends Cubit<SplashState> {
 
       // DÜZELTME BURADA: Hata nedeniyle Future.wait'in tip parametresi <void> olarak ayarlandı.
       await Future.wait<void>([
+        RemoteConfigService.init(),
         premiumStatusCubit.checkPremiumStatus(),
         popularDecksCubit.loadPopularDecks(),
         muzikDecksCubit.loadMuzikDecks(),

@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:ben_kimim/core/ads/ad_exit_tracker.dart';
+import 'package:ben_kimim/core/analytics/analytics_service.dart';
 import 'package:ben_kimim/core/configs/ads/admob_ids.dart';
+import 'package:ben_kimim/service_locator.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -64,6 +66,14 @@ class InterstitialAdCache {
         onAdLoaded: (ad) {
           _loading = false;
           _loadingStartedAt = null;
+          ad.onPaidEvent = (_, valueMicros, __, currencyCode) {
+            sl<AnalyticsService>().logAdImpression(
+              format: 'interstitial',
+              adUnitId: adUnitId,
+              valueMicros: valueMicros,
+              currencyCode: currencyCode,
+            );
+          };
           _ad = ad;
           _loadedAt = DateTime.now();
           _log('preload OK (cached) adUnit=$adUnitId');

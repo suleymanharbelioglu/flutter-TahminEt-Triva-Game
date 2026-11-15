@@ -4,6 +4,7 @@ class ProductEntity {
   final String description;
   final String price;
   final double rawPrice;
+  final String currencyCode;
 
   const ProductEntity({
     required this.productId,
@@ -11,5 +12,6 @@ class ProductEntity {
     required this.description,
     required this.price,
     required this.rawPrice,
+    this.currencyCode = '',
   });
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:ben_kimim/core/ads/ad_exit_tracker.dart';
+import 'package:ben_kimim/core/analytics/analytics_service.dart';
+import 'package:ben_kimim/service_locator.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -47,6 +49,14 @@ class RewardedAdCache {
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
           _loading = false;
+          ad.onPaidEvent = (_, valueMicros, __, currencyCode) {
+            sl<AnalyticsService>().logAdImpression(
+              format: 'rewarded',
+              adUnitId: adUnitId,
+              valueMicros: valueMicros,
+              currencyCode: currencyCode,
+            );
+          };
           _ad = ad;
           if (kDebugMode) {
             debugPrint('Rewarded loaded: adUnitId=$adUnitId');

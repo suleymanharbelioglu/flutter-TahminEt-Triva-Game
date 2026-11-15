@@ -7,6 +7,7 @@ class ProductModel {
   final String description;
   final String price;
   final double rawPrice;
+  final String currencyCode;
 
   ProductModel({
     required this.productId,
@@ -14,6 +15,7 @@ class ProductModel {
     required this.description,
     required this.price,
     required this.rawPrice,
+    this.currencyCode = '',
   });
 
   factory ProductModel.fromStoreProduct(StoreProduct product) {
@@ -23,6 +25,7 @@ class ProductModel {
       description: product.description,
       price: product.priceString,
       rawPrice: product.price,
+      currencyCode: product.currencyCode,
     );
   }
 }

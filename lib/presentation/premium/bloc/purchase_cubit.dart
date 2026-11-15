@@ -1,4 +1,5 @@
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
+import 'package:ben_kimim/domain/app_purchase/entity/product_entity.dart';
 import 'package:ben_kimim/domain/app_purchase/entity/purchase_entity.dart';
 import 'package:ben_kimim/domain/app_purchase/usecase/purchase_product.dart';
 import 'package:ben_kimim/domain/app_purchase/usecase/restore_purchases.dart';
@@ -16,7 +17,11 @@ class PurchaseCubit extends Cubit<PurchaseState> {
     return dotParts.isNotEmpty ? dotParts.last : beforeColon;
   }
 
-  Future<void> purchaseProduct(String productId) async {
+  /// [product] verilirse başarıda GA4 `purchase` event'i fiyatla atılır.
+  Future<void> purchaseProduct(
+    String productId, {
+    ProductEntity? product,
+  }) async {
     final baseProductId = _baseId(productId);
     if (isClosed) return;
     emit(PurchaseInProgress());
@@ -40,6 +45,13 @@ class PurchaseCubit extends Cubit<PurchaseState> {
       },
       (PurchaseEntity purchase) {
         sl<AnalyticsService>().logPurchaseSuccess(productId: baseProductId);
+        if (product != null) {
+          sl<AnalyticsService>().logPurchase(
+            productId: baseProductId,
+            price: product.rawPrice,
+            currency: product.currencyCode,
+          );
+        }
         emit(PurchaseSuccess(purchase: purchase));
       },
     );

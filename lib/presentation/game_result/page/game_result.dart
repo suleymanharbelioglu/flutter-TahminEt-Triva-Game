@@ -413,6 +413,14 @@ class _BannerContainerState extends State<BannerContainer>
       size: size,
       request: const AdRequest(),
       listener: BannerAdListener(
+        onPaidEvent: (_, valueMicros, __, currencyCode) {
+          sl<AnalyticsService>().logAdImpression(
+            format: 'banner',
+            adUnitId: AdMobIds.gameResultBanner,
+            valueMicros: valueMicros,
+            currencyCode: currencyCode,
+          );
+        },
         onAdLoaded: (_) {
           _isLoading = false;
           _attempt = 0;

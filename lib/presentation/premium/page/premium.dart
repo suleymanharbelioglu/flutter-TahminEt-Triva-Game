@@ -997,9 +997,15 @@ class _StartButtonState extends State<_StartButton>
                     child: ElevatedButton(
                       onPressed: canStart
                           ? () {
-                              context
-                                  .read<PurchaseCubit>()
-                                  .purchaseProduct(selectedProductId);
+                              final products = productsState.products;
+                              final matches = products.where(
+                                (p) => p.productId == selectedProductId,
+                              );
+                              context.read<PurchaseCubit>().purchaseProduct(
+                                    selectedProductId,
+                                    product:
+                                        matches.isEmpty ? null : matches.first,
+                                  );
                             }
                           : () {
                               if (isLoading) return;
