@@ -20,7 +20,8 @@ class PurchaseModel {
     CustomerInfo info, {
     bool? isActiveOverride,
   }) {
-    String baseId(String id) => id.split(':').first;
+    // Android `id:plan`, iOS `prefix.id` → `id`
+    String baseId(String id) => id.split(':').first.split('.').last;
 
     const preferredEntitlementIds = <String>['VIP', 'premium'];
     String chosenBaseId = '';
