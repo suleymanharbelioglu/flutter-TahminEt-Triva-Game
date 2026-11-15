@@ -53,13 +53,14 @@ class _BottomNavPageState extends State<BottomNavPage> {
     if (!mounted) return;
     if (context.read<BottomNavCubit>().state != 1) return;
 
-    if (widget.showRatePrompt) {
-      final shownRate = await RateAppService.maybeShowRateSheet(context);
-      if (!mounted || shownRate) return;
-    }
-
     final isPremium = context.read<IsUserPremiumCubit>().state;
-    await VipPromoPromptService.maybeShow(context, isPremium: isPremium);
+    final shownPromo =
+        await VipPromoPromptService.maybeShow(context, isPremium: isPremium);
+    if (!mounted || shownPromo || VipPromoPromptService.shownThisSession) return;
+
+    if (widget.showRatePrompt) {
+      await RateAppService.maybeShowRateSheet(context);
+    }
   }
 
   @override

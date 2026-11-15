@@ -1,21 +1,20 @@
 import 'package:ben_kimim/core/configs/theme/app_color.dart';
-import 'package:ben_kimim/core/premium/vip_promo_prompt_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// 2 oyun sonrası (tek sefer) gösterilen indirim + VIP plan yönlendirme alert’i.
-class VipDiscountDialog extends StatefulWidget {
-  const VipDiscountDialog({super.key});
+/// 2 oyun sonrası (tek sefer) gösterilen VIP plan yönlendirme alert’i.
+class VipPromoDialog extends StatefulWidget {
+  const VipPromoDialog({super.key});
 
   static Future<bool> show(BuildContext context) async {
     final result = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'VIP indirim',
+      barrierLabel: 'VIP',
       barrierColor: Colors.black.withValues(alpha: 0.5),
       transitionDuration: const Duration(milliseconds: 320),
       pageBuilder: (context, animation, secondaryAnimation) {
-        return const VipDiscountDialog();
+        return const VipPromoDialog();
       },
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
@@ -41,10 +40,10 @@ class VipDiscountDialog extends StatefulWidget {
   }
 
   @override
-  State<VipDiscountDialog> createState() => _VipDiscountDialogState();
+  State<VipPromoDialog> createState() => _VipPromoDialogState();
 }
 
-class _VipDiscountDialogState extends State<VipDiscountDialog>
+class _VipPromoDialogState extends State<VipPromoDialog>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse;
 
@@ -65,8 +64,6 @@ class _VipDiscountDialogState extends State<VipDiscountDialog>
 
   @override
   Widget build(BuildContext context) {
-    final discount = VipPromoPromptService.discountPercent;
-
     return Center(
       child: Material(
         color: Colors.transparent,
@@ -92,8 +89,8 @@ class _VipDiscountDialogState extends State<VipDiscountDialog>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _Header(discount: discount, pulse: _pulse),
-              _Body(discount: discount),
+              _Header(pulse: _pulse),
+              const _Body(),
             ],
           ),
         ),
@@ -103,9 +100,8 @@ class _VipDiscountDialogState extends State<VipDiscountDialog>
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.discount, required this.pulse});
+  const _Header({required this.pulse});
 
-  final int discount;
   final AnimationController pulse;
 
   @override
@@ -206,30 +202,6 @@ class _Header extends StatelessWidget {
                   ],
                 ),
               ),
-              SizedBox(height: 8.h),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFC107),
-                  borderRadius: BorderRadius.circular(20.r),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.18),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  '%$discount özel indirim',
-                  style: TextStyle(
-                    color: const Color(0xFF3E2723),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13.sp,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-              ),
             ],
           ),
         ],
@@ -239,9 +211,7 @@ class _Header extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.discount});
-
-  final int discount;
+  const _Body();
 
   @override
   Widget build(BuildContext context) {

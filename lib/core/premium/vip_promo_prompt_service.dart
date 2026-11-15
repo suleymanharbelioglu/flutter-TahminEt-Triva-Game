@@ -1,13 +1,13 @@
-import 'package:ben_kimim/common/widget/alert/vip_discount_dialog.dart';
+import 'package:ben_kimim/common/widget/alert/vip_promo_dialog.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
+import 'package:ben_kimim/core/config/remote_config_service.dart';
 import 'package:ben_kimim/domain/rate_app/repository/rate_app_repository.dart';
-import 'package:ben_kimim/presentation/bottom_nav/bloc/bottom_nav_cubit.dart';
+import 'package:ben_kimim/presentation/premium/page/premium.dart';
 import 'package:ben_kimim/service_locator.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 2 tamamlanmış oyundan sonra, yalnızca bir kez VIP plan alert’i.
+/// Uzaktan ayarlı sayıda tamamlanmış oyundan sonra, kurulum başına bir kez VIP tanıtımı.
 class VipPromoPromptService {
   VipPromoPromptService._();
 
@@ -17,14 +17,11 @@ class VipPromoPromptService {
   /// Release / normal kullanım: `false` (yalnızca 2 oyun sonrası, bir kez).
   static const bool forceShowOnHomeForTesting = false;
 
-  /// İlk (ve tek) alert için gereken tamamlanmış oyun sayısı.
-  static const int minCompletedGames = 2;
+  /// Bu açılışta promo gösterildiyse puan isteme atlanır.
+  static bool shownThisSession = false;
 
   /// Anasayfaya gelince gösterim gecikmesi.
   static const Duration showDelay = Duration(seconds: 1);
-
-  /// Paywall’daki pazarlama indirimiyle uyumlu (aylık kart %50).
-  static const int discountPercent = 50;
 
   static Future<bool> shouldShow({required bool isPremium}) async {
     if (isPremium) return false;
@@ -34,7 +31,7 @@ class VipPromoPromptService {
     if (prefs.getBool(_shownKey) == true) return false;
 
     final games = await sl<RateAppRepository>().getGamesCompleted();
-    return games >= minCompletedGames;
+    return games >= RemoteConfigService.paywallPromoAfterGames;
   }
 
   static Future<void> markShown() async {
@@ -55,16 +52,18 @@ class VipPromoPromptService {
       await markShown();
     }
 
+    shownThisSession = true;
+
     sl<AnalyticsService>().logVipPromoShown(
       deckName: 'n/a',
       accessType: forceShowOnHomeForTesting
           ? 'home_test'
-          : 'after_two_games',
+          : 'after_games',
     );
 
     if (!context.mounted) return true;
 
-    final accepted = await VipDiscountDialog.show(context);
+    final accepted = await VipPromoDialog.show(context);
 
     sl<AnalyticsService>().logVipPromoCta(
       deckName: 'n/a',
@@ -72,12 +71,7 @@ class VipPromoPromptService {
     );
 
     if (accepted && context.mounted) {
-      context.read<BottomNavCubit>().changePage(
-            0,
-            premiumSource: forceShowOnHomeForTesting
-                ? 'home_test_promo'
-                : 'after_two_games_promo',
-          );
+      await PremiumPage.showModal(context, source: 'promo');
     }
 
     return true;

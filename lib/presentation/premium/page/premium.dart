@@ -1,8 +1,8 @@
-import 'package:ben_kimim/common/widget/alert/secret_dialog.dart';
+import 'package:ben_kimim/core/analytics/analytics_service.dart';
+import 'package:ben_kimim/service_locator.dart';
 import 'package:ben_kimim/domain/app_purchase/entity/product_entity.dart';
 import 'package:ben_kimim/presentation/premium/bloc/load_products_cubit.dart';
 import 'package:ben_kimim/presentation/premium/bloc/load_products_state.dart';
-import 'package:ben_kimim/presentation/premium/bloc/premium_counter_cubit.dart';
 import 'package:ben_kimim/presentation/premium/bloc/premium_status_cubit.dart';
 import 'package:ben_kimim/presentation/premium/bloc/premium_status_state.dart';
 import 'package:ben_kimim/presentation/premium/bloc/purchase_cubit.dart';
@@ -12,7 +12,6 @@ import 'package:ben_kimim/presentation/premium/page/premium_info.dart';
 import 'package:ben_kimim/core/configs/legal_urls.dart';
 import 'package:ben_kimim/core/configs/theme/app_color.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'dart:io' show Platform;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -20,6 +19,41 @@ import 'package:url_launcher/url_launcher.dart';
 
 class PremiumPage extends StatelessWidget {
   const PremiumPage({super.key});
+
+  /// Tam ekran paywall; sağ üstte kapat (X) butonu vardır.
+  static Future<void> showModal(
+    BuildContext context, {
+    required String source,
+  }) {
+    sl<AnalyticsService>().logPremiumViewed(source: source);
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (modalContext) => Material(
+          color: const Color(0xFFF5F7FA),
+          child: Stack(
+            children: [
+              const PremiumPage(),
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.topRight,
+                  child: IconButton(
+                    tooltip: 'Kapat',
+                    onPressed: () => Navigator.of(modalContext).pop(),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 28.sp,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   String _normalizeId(String productId) {
     final beforeColon = productId.split(':').first;
@@ -33,7 +67,6 @@ class PremiumPage extends StatelessWidget {
       providers: [
         BlocProvider(create: (context) => LoadProductsCubit()..loadProducts()),
         BlocProvider(create: (context) => SelectedPlanCubit()),
-        BlocProvider(create: (context) => PremiumCounterCubit()),
       ],
       child: BlocBuilder<PremiumStatusCubit, PremiumStatusState>(
         builder: (context, state) {
@@ -237,23 +270,10 @@ class _HeaderSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        IconButton(
-          onPressed: () {
-            final counterCubit = context.read<PremiumCounterCubit>();
-            counterCubit.increment();
-            if (counterCubit.state >= 8) {
-              counterCubit.reset();
-              SecretDialog.showSecretDialog(context);
-            }
-          },
-          splashColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          hoverColor: Colors.transparent,
-          icon: Icon(
-            Icons.workspace_premium,
-            color: AppColors.primary,
-            size: 72.sp,
-          ),
+        Icon(
+          Icons.workspace_premium,
+          color: AppColors.primary,
+          size: 72.sp,
         ),
         SizedBox(height: 8.h),
         Text(
@@ -327,9 +347,6 @@ class _FeatureRow extends StatelessWidget {
 class _PlansSection extends StatelessWidget {
   const _PlansSection();
 
-  /// Google Play aylık kart: eski fiyat = güncel / (1 - bu). Örn. 60 TL, %50 → 120 TL.
-  static const double _androidMonthlyMarketingDiscountFraction = 0.50;
-
   String _normalizeId(String productId) {
     final beforeColon = productId.split(':').first;
     final dotParts = beforeColon.split('.');
@@ -381,42 +398,6 @@ class _PlansSection extends StatelessWidget {
     final perMonth = yearly.rawPrice / 12.0;
     final s = _formatMoneyLikePriceString(yearly.price, perMonth);
     return 'Yaklaşık $s / ay';
-  }
-
-  /// Pazarlama indirim yüzdesi (kart rozetleri).
-  String _discountBadge({
-    required ProductEntity current,
-    required double referenceRawPrice,
-  }) {
-    if (referenceRawPrice <= 0 || current.rawPrice <= 0) return '';
-    if (referenceRawPrice <= current.rawPrice) return '';
-
-    final ratio = 1 - (current.rawPrice / referenceRawPrice);
-    final percent = (ratio * 100).round();
-    if (percent < 5) return '';
-    return '%$percent';
-  }
-
-  /// Eski fiyat = güncel ham fiyat / (1 - indirimOranı); biçim mağaza `price` string'ine yaklaştırılır.
-  String? _strikethroughPriceForPlan(
-    ProductEntity product,
-    double discountFraction,
-  ) {
-    if (discountFraction <= 0 || discountFraction >= 1) return null;
-    if (product.rawPrice <= 0) return null;
-    final oldRaw = product.rawPrice / (1.0 - discountFraction);
-    return _formatMoneyLikePriceString(product.price, oldRaw);
-  }
-
-  String? _monthlyOldPriceTextForPlatform(ProductEntity monthly) {
-    if (monthly.rawPrice <= 0) return null;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return _strikethroughPriceForPlan(
-        monthly,
-        _androidMonthlyMarketingDiscountFraction,
-      );
-    }
-    return _strikethroughPriceForPlan(monthly, 0.40);
   }
 
   String _formatMoneyLikePriceString(String templatePrice, double value) {
@@ -535,28 +516,6 @@ class _PlansSection extends StatelessWidget {
           final monthlyPriceText = monthly.price;
           final yearlyPriceText = yearly.price;
 
-          // Sabit pazarlama indirim yüzdeleri + üstü çizili "eski fiyat" (ham fiyata göre).
-          final weeklyOldPriceText = _strikethroughPriceForPlan(weekly, 0.25);
-          final monthlyOldPriceText = _monthlyOldPriceTextForPlatform(monthly);
-          final yearlyOldPriceText = _strikethroughPriceForPlan(yearly, 0.50);
-
-          final isAndroid =
-              !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
-          final weeklyDiscount = _discountBadge(
-            current: weekly,
-            referenceRawPrice: monthly.rawPrice / 4,
-          );
-          final monthlyDiscount = isAndroid
-              ? _discountBadge(
-                  current: monthly,
-                  referenceRawPrice: monthly.rawPrice /
-                      (1.0 - _androidMonthlyMarketingDiscountFraction),
-                )
-              : _discountBadge(
-                  current: monthly,
-                  referenceRawPrice: weekly.rawPrice * 4,
-                );
           final yearlyUnit = _yearlyPerMonthLine(yearly);
           return Column(
             children: [
@@ -565,9 +524,6 @@ class _PlansSection extends StatelessWidget {
                 periodLine: _periodLine(weekly.productId),
                 unitPriceLine: null,
                 price: weeklyPriceText,
-                oldPrice: weeklyOldPriceText,
-                discountPercentage:
-                    weeklyDiscount.isNotEmpty ? weeklyDiscount : '%25',
                 selected: selectedProductId == weekly.productId,
                 onTap: () {
                   if (!isPurchasing) {
@@ -582,10 +538,6 @@ class _PlansSection extends StatelessWidget {
                 periodLine: _periodLine(monthly.productId),
                 unitPriceLine: null,
                 price: monthlyPriceText,
-                oldPrice: monthlyOldPriceText,
-                discountPercentage: monthlyDiscount.isNotEmpty
-                    ? monthlyDiscount
-                    : (isAndroid ? '%50' : '%40'),
                 selected: selectedProductId == monthly.productId,
                 onTap: () {
                   if (!isPurchasing) {
@@ -600,8 +552,6 @@ class _PlansSection extends StatelessWidget {
                 periodLine: _periodLine(yearly.productId),
                 unitPriceLine: yearlyUnit,
                 price: yearlyPriceText,
-                oldPrice: yearlyOldPriceText,
-                discountPercentage: '%50',
                 selected: selectedProductId == yearly.productId,
                 onTap: () {
                   if (!isPurchasing) {
@@ -627,8 +577,6 @@ class PlanTile extends StatelessWidget {
   final String periodLine;
   final String? unitPriceLine;
   final String price;
-  final String? oldPrice;
-  final String discountPercentage;
   final bool selected;
   final VoidCallback onTap;
 
@@ -638,9 +586,7 @@ class PlanTile extends StatelessWidget {
     required this.periodLine,
     this.unitPriceLine,
     required this.price,
-    required this.discountPercentage,
     required this.onTap,
-    this.oldPrice,
     this.selected = false,
   });
 
@@ -703,29 +649,13 @@ class PlanTile extends StatelessWidget {
                 SizedBox(width: 8.w),
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(
-                      top: discountPercentage.isNotEmpty ? 22.h : 0,
-                    ),
+                    padding: EdgeInsets.zero,
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          if (oldPrice != null && oldPrice!.isNotEmpty)
-                            Padding(
-                              padding: EdgeInsets.only(bottom: 2.h),
-                              child: Text(
-                                oldPrice!,
-                                textAlign: TextAlign.end,
-                                style: TextStyle(
-                                  fontSize: 12.sp,
-                                  color: Colors.grey.shade500,
-                                  decoration: TextDecoration.lineThrough,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
                           Text(
                             price,
                             textAlign: TextAlign.end,
@@ -756,29 +686,6 @@ class PlanTile extends StatelessWidget {
               ],
             ),
           ),
-          if (discountPercentage.isNotEmpty)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-                decoration: BoxDecoration(
-                  color: Colors.red,
-                  borderRadius: BorderRadius.only(
-                    topRight: Radius.circular(14.r),
-                    bottomLeft: Radius.circular(14.r),
-                  ),
-                ),
-                child: Text(
-                  discountPercentage,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
