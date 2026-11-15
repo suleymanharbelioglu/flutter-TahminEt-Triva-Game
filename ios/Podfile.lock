@@ -126,20 +126,20 @@ PODS:
     - Flutter
     - FlutterMacOS
   - PromisesObjC (2.4.1)
-  - purchases_flutter (10.4.2):
+  - purchases_flutter (10.19.1):
     - Flutter
-    - PurchasesHybridCommon (= 18.22.1)
-  - purchases_ui_flutter (10.4.2):
+    - PurchasesHybridCommon (= 19.17.2)
+  - purchases_ui_flutter (10.19.1):
     - Flutter
-    - PurchasesHybridCommonUI (= 18.22.1)
-  - PurchasesHybridCommon (18.22.1):
-    - RevenueCat (= 5.81.0)
-  - PurchasesHybridCommonUI (18.22.1):
-    - PurchasesHybridCommon (= 18.22.1)
-    - RevenueCatUI (= 5.81.0)
-  - RevenueCat (5.81.0)
-  - RevenueCatUI (5.81.0):
-    - RevenueCat (= 5.81.0)
+    - PurchasesHybridCommonUI (= 19.17.2)
+  - PurchasesHybridCommon (19.17.2):
+    - RevenueCat (= 5.99.0)
+  - PurchasesHybridCommonUI (19.17.2):
+    - PurchasesHybridCommon (= 19.17.2)
+    - RevenueCatUI (= 5.99.0)
+  - RevenueCat (5.99.0)
+  - RevenueCatUI (5.99.0):
+    - RevenueCat (= 5.99.0)
   - sensors_plus (0.0.1):
     - Flutter
   - shared_preferences_foundation (0.0.1):
@@ -256,12 +256,12 @@ SPEC CHECKSUMS:
   package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499
   path_provider_foundation: 080d55be775b7414fd5a5ef3ac137b97b097e564
   PromisesObjC: 752c3227f599e3467650e47ea36f433eeb10c273
-  purchases_flutter: 64c9e64676b8b681ced103755d6989bec7fbad0c
-  purchases_ui_flutter: e5b61d93a7205f147bc45e8b96b664e2ad47281e
-  PurchasesHybridCommon: 5759975e7b63c093772fd92d8a9e5edbc6a809a8
-  PurchasesHybridCommonUI: 8a0dd9b2ef3d6b03897bbf142903120948f64aeb
-  RevenueCat: c692d9b9d123ce98acea28796abcd81f63e9f34a
-  RevenueCatUI: ff18bd10d26610c5010b4337e73975f1620acf2b
+  purchases_flutter: e835a212175a42c86eda660b9f3bf555f7d666ad
+  purchases_ui_flutter: 209f9fe57170bc3d0f4e1d3fd2279142133f53d6
+  PurchasesHybridCommon: b1b74239edae2a2233dfc3ef7ab8fc9a0cd69fab
+  PurchasesHybridCommonUI: daacf21ab91cbc3cbf015f213d8735608d16fa26
+  RevenueCat: 8e91d216b71708bb2c97be0aa86f47bfdb450655
+  RevenueCatUI: dc55e7560ba885ba9f8dd703f911b7ff65b677d5
   sensors_plus: 6a11ed0c2e1d0bd0b20b4029d3bad27d96e0c65b
   shared_preferences_foundation: 7036424c3d8ec98dfe75ff1667cb0cd531ec82bb
   UnityAds: 07379b63b1044dcad98b3092319166fd6f2cfda4
