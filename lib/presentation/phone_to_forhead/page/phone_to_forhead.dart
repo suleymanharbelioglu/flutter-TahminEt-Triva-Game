@@ -2,7 +2,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:ben_kimim/common/helper/sound/sound.dart';
-import 'package:ben_kimim/common/widget/ads/blocked_screen_scope.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
 import 'package:ben_kimim/core/configs/theme/app_color.dart';
 import 'package:ben_kimim/presentation/game/page/game.dart';
@@ -79,32 +78,30 @@ class _PhoneToForeheadPageState extends State<PhoneToForeheadPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlockedScreenScope(
-      child: PopScope(
-        canPop: false,
-        onPopInvoked: (didPop) {},
-        child: Scaffold(
-          backgroundColor: AppColors.primary,
-          body: Center(
-            child: countdownStarted
-                ? Text(
-                    '$countdown',
-                    style: TextStyle(
-                      fontSize: 40.sp,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  )
-                : Text(
-                    'TELEFONU ALNINIZA YERLEŞTİRİN',
-                    style: TextStyle(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                    textAlign: TextAlign.center,
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) {},
+      child: Scaffold(
+        backgroundColor: AppColors.primary,
+        body: Center(
+          child: countdownStarted
+              ? Text(
+                  '$countdown',
+                  style: TextStyle(
+                    fontSize: 40.sp,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
-          ),
+                )
+              : Text(
+                  'TELEFONU ALNINIZA YERLEŞTİRİN',
+                  style: TextStyle(
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
         ),
       ),
     );

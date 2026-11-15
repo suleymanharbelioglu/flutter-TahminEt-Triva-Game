@@ -17,7 +17,6 @@ import 'package:ben_kimim/presentation/bottom_nav/bloc/bottom_nav_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/current_name_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/display_current_card_list_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/current_deck_cubit.dart';
-import 'package:ben_kimim/presentation/game/bloc/interstitial_scheduler_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/deck_play_credits_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/score_cubit.dart';
 import 'package:ben_kimim/presentation/game/bloc/timer_cubit.dart';
@@ -139,11 +138,10 @@ class MyApp extends StatelessWidget {
             BlocProvider(create: (context) => InternetConnectionCubit()),
             BlocProvider(create: (context) => PurchaseCubit()),
             BlocProvider(create: (context) => AdsCounterCubit()),
-            BlocProvider(create: (context) => InterstitialSchedulerCubit()),
             BlocProvider(create: (context) => DeckPlayCreditsCubit()),
             BlocProvider(create: (context) => CurrentDeckCubit()),
           ],
-          child: _InterstitialBootstrap(
+          child: _PremiumAnalyticsSync(
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
               theme: AppTheme.appTheme,
@@ -157,25 +155,24 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class _InterstitialBootstrap extends StatefulWidget {
+class _PremiumAnalyticsSync extends StatefulWidget {
   final Widget child;
-  const _InterstitialBootstrap({required this.child});
+  const _PremiumAnalyticsSync({required this.child});
 
   @override
-  State<_InterstitialBootstrap> createState() => _InterstitialBootstrapState();
+  State<_PremiumAnalyticsSync> createState() => _PremiumAnalyticsSyncState();
 }
 
-class _InterstitialBootstrapState extends State<_InterstitialBootstrap> {
+class _PremiumAnalyticsSyncState extends State<_PremiumAnalyticsSync> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncScheduler());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
 
-  void _syncScheduler() {
+  void _sync() {
     if (!mounted) return;
     final isPremium = context.read<IsUserPremiumCubit>().state;
-    context.read<InterstitialSchedulerCubit>().setEnabled(!isPremium);
     sl<AnalyticsService>().setIsPremium(isPremium);
   }
 
@@ -183,7 +180,6 @@ class _InterstitialBootstrapState extends State<_InterstitialBootstrap> {
   Widget build(BuildContext context) {
     return BlocListener<IsUserPremiumCubit, bool>(
       listener: (_, isPremium) {
-        context.read<InterstitialSchedulerCubit>().setEnabled(!isPremium);
         sl<AnalyticsService>().setIsPremium(isPremium);
       },
       child: widget.child,

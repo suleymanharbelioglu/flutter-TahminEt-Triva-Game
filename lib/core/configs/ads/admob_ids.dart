@@ -5,7 +5,7 @@ class AdMobIds {
   static const Duration interstitialLoadTimeout = Duration(seconds: 3);
 
   /// **Android — tek anahtar (tüm reklam türleri):**
-  /// - `true` → oyun başı / tekrar interstitial + ana sayfa + sonuç banner hepsi Google **test** birimi.
+  /// - `true` → oyun sonu interstitial + ana sayfa + sonuç banner hepsi Google **test** birimi.
   /// - `false` → hepsi **üretim** birimleri. Mağaza / iç yayın öncesi mutlaka `false`.
   static const bool useTestAdsOnAndroid = false;
 
@@ -23,9 +23,9 @@ class AdMobIds {
       'ca-app-pub-3940256099942544/5224354917';
 
   // Production ad unit IDs (senin gerçek ID'lerin).
-  static const String _prodGameStartInterstitialIOS =
+  static const String _prodInterstitialIOS =
       'ca-app-pub-6970688308215711/5859365403';
-  static const String _prodGameStartInterstitialAndroid =
+  static const String _prodInterstitialAndroid =
       'ca-app-pub-6970688308215711/3866393700';
 
   static const String _prodDeckRewardedIOS =
@@ -53,15 +53,15 @@ class AdMobIds {
       defaultTargetPlatform == TargetPlatform.android &&
       useTestAdsOnAndroid;
 
-  static String get gameStartInterstitial {
+  static String get gameEndInterstitial {
     if (kIsWeb) return '';
     switch (defaultTargetPlatform) {
       case TargetPlatform.iOS:
-        return _useTestIos ? _testInterstitial : _prodGameStartInterstitialIOS;
+        return _useTestIos ? _testInterstitial : _prodInterstitialIOS;
       case TargetPlatform.android:
         return _useTestAndroid
             ? _testInterstitial
-            : _prodGameStartInterstitialAndroid;
+            : _prodInterstitialAndroid;
       default:
         return '';
     }

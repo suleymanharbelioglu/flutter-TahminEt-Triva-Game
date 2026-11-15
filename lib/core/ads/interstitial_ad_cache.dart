@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:ben_kimim/core/ads/ad_exit_tracker.dart';
+import 'package:ben_kimim/core/ads/ad_load_backoff.dart';
+import 'package:ben_kimim/core/ads/ad_policy.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
 import 'package:ben_kimim/core/configs/ads/admob_ids.dart';
 import 'package:ben_kimim/service_locator.dart';
@@ -10,8 +12,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 /// Interstitial'ı önceden yükleyip (preload) hazırsa anında gösterir.
 ///
-/// Fail olunca [preloadRetryDelay] ile otomatik yeniden dener.
-/// Show sırasında cache yoksa kısa süre yüklemeyi bekler.
+/// Fail olunca [AdLoadBackoff] aralıklarıyla yeniden dener (5 hatada durur,
+/// uygulama arka plandayken denemez).
 class InterstitialAdCache {
   InterstitialAd? _ad;
   bool _loading = false;
@@ -19,12 +21,13 @@ class InterstitialAdCache {
   DateTime? _loadingStartedAt;
   Timer? _retryTimer;
   String? _lastAdUnitId;
+  int _failures = 0;
+
+  /// Son yükleme hatası (`load_error_<kod>`); başarıda temizlenir.
+  String? lastLoadError;
 
   /// Show anında cache yoksa yükleme için üst bekleme.
   static const Duration showWaitTimeout = Duration(seconds: 5);
-
-  /// Preload fail sonrası yeniden deneme aralığı.
-  static const Duration preloadRetryDelay = Duration(seconds: 10);
 
   /// SDK init öncesi / takılı load için üst süre.
   static const Duration loadWatchdog = Duration(seconds: 30);
@@ -41,6 +44,10 @@ class InterstitialAdCache {
       return;
     }
     if (_ad != null) return;
+    // Backoff beklemesi sürüyorsa sıkıştırma.
+    if (_retryTimer != null) return;
+    // Otomatik denemeler bittiyse dışarıdan gelen çağrı yeni tur başlatır.
+    if (_failures >= AdLoadBackoff.delays.length) _failures = 0;
 
     if (_loading) {
       final started = _loadingStartedAt;
@@ -76,13 +83,17 @@ class InterstitialAdCache {
           };
           _ad = ad;
           _loadedAt = DateTime.now();
+          _failures = 0;
+          lastLoadError = null;
           _log('preload OK (cached) adUnit=$adUnitId');
         },
         onAdFailedToLoad: (error) {
           _loading = false;
           _loadingStartedAt = null;
+          _failures++;
+          lastLoadError = AdLoadBackoff.errorReason(error.code);
           _log(
-            'preload FAIL adUnit=$adUnitId '
+            'preload FAIL #$_failures adUnit=$adUnitId '
             'code=${error.code} domain=${error.domain} message=${error.message}',
           );
           _schedulePreloadRetry(adUnitId);
@@ -93,8 +104,19 @@ class InterstitialAdCache {
 
   void _schedulePreloadRetry(String adUnitId) {
     _retryTimer?.cancel();
-    _retryTimer = Timer(preloadRetryDelay, () {
+    _retryTimer = null;
+    final delay = AdLoadBackoff.delayAfter(_failures);
+    if (delay == null) {
+      _log('preload retry stopped after $_failures fails adUnit=$adUnitId');
+      return;
+    }
+    _retryTimer = Timer(delay, () {
       _retryTimer = null;
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state != null && state != AppLifecycleState.resumed) {
+        _log('preload retry skipped (app in background) adUnit=$adUnitId');
+        return;
+      }
       _log('preload retry adUnit=$adUnitId');
       preload(adUnitId);
     });
@@ -143,7 +165,7 @@ class InterstitialAdCache {
   /// Hazırsa gösterir ve kapanınca [onDone] çağırır. Hazır değilse false döner.
   bool showIfReady({
     required VoidCallback onDone,
-    String placement = 'timed_interstitial',
+    String placement = 'game_end',
   }) {
     dropIfStale();
     final ad = _ad;
@@ -162,6 +184,7 @@ class InterstitialAdCache {
       onDone();
     }
 
+    AdPolicy.markFullScreenAdShown();
     unawaited(
       AdExitTracker.markShowing(
         format: 'interstitial',
@@ -203,7 +226,7 @@ class InterstitialAdCache {
   /// Hazırsa gösterir; kapanınca true döner. Gösterilemezse false.
   Future<bool> showAndAwait({
     required VoidCallback onDone,
-    String placement = 'timed_interstitial',
+    String placement = 'game_end',
   }) async {
     dropIfStale();
     final ad = _ad;
@@ -225,6 +248,7 @@ class InterstitialAdCache {
       if (!completer.isCompleted) completer.complete(shown);
     }
 
+    AdPolicy.markFullScreenAdShown();
     unawaited(
       AdExitTracker.markShowing(
         format: 'interstitial',
@@ -275,7 +299,7 @@ class InterstitialAdCache {
       _loadingStartedAt = null;
       final unit = _lastAdUnitId;
       if (unit != null && unit.isNotEmpty) {
-        _schedulePreloadRetry(unit);
+        preload(unit);
       }
     }
   }
@@ -293,14 +317,14 @@ class AppInterstitials {
   /// [AdsBootstrap] MobileAds.initialize sonrası true yapar.
   static bool sdkInitialized = false;
 
-  static final gameStart = InterstitialAdCache();
+  static final gameEnd = InterstitialAdCache();
 
   static void markSdkInitialized() {
     sdkInitialized = true;
   }
 
   static void preloadAll() {
-    gameStart.dropIfStale();
-    gameStart.preload(AdMobIds.gameStartInterstitial);
+    gameEnd.dropIfStale();
+    gameEnd.preload(AdMobIds.gameEndInterstitial);
   }
 }

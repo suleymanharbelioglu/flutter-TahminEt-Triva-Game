@@ -2,10 +2,8 @@ import 'package:ben_kimim/common/widget/ads/rewarded_ad_loading_page.dart';
 import 'package:ben_kimim/core/ads/rewarded_ad_cache.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
 import 'package:ben_kimim/core/configs/ads/admob_ids.dart';
-import 'package:ben_kimim/presentation/game/bloc/interstitial_scheduler_cubit.dart';
 import 'package:ben_kimim/service_locator.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Deste kilidi için rewarded reklam akışı.
 class DeckRewardedAdHelper {
@@ -17,15 +15,12 @@ class DeckRewardedAdHelper {
 
   /// Yükleme sayfası gösterir, reklam hazırsa oynatır.
   /// 5 sn içinde yüklenmezse ödül verilip true döner (devam edilebilir).
-  /// Tıklanınca zamanlı geçiş reklamına +30 sn eklenir.
   static Future<bool> watchForDeckUnlock({
     required BuildContext context,
     required VoidCallback onReward,
     String? deckName,
   }) async {
     if (!context.mounted) return false;
-
-    context.read<InterstitialSchedulerCubit>().postponeNextShow();
 
     final cache = AppRewardedAds.deckUnlock;
     final analytics = sl<AnalyticsService>();

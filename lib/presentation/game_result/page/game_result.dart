@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:ben_kimim/common/widget/ads/ad_watch_icon.dart';
 import 'package:ben_kimim/common/navigator/app_navigator.dart';
+import 'package:ben_kimim/core/ads/ad_policy.dart';
 import 'package:ben_kimim/core/ads/deck_rewarded_ad_helper.dart';
+import 'package:ben_kimim/core/ads/interstitial_ad_cache.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
 import 'package:ben_kimim/core/configs/ads/admob_ids.dart';
 import 'package:ben_kimim/core/configs/theme/app_color.dart';
 import 'package:ben_kimim/data/card/model/card_result.dart';
 import 'package:ben_kimim/domain/deck/policy/deck_play_access.dart';
+import 'package:ben_kimim/domain/rate_app/repository/rate_app_repository.dart';
 import 'package:ben_kimim/presentation/bottom_nav/bloc/bottom_nav_cubit.dart';
 import 'package:ben_kimim/presentation/bottom_nav/page/bottom_nav.dart';
 import 'package:ben_kimim/presentation/game/bloc/current_deck_cubit.dart';
@@ -39,6 +42,10 @@ class _GameResultPageState extends State<GameResultPage> {
   double _scrollPosition = 0.0;
   double _scrollMax = 1.0;
   bool _isShowingRewarded = false;
+  bool _exitAdHandled = false;
+  bool _exiting = false;
+
+  static const String _interstitialPlacement = 'game_end';
 
   @override
   void initState() {
@@ -68,6 +75,59 @@ class _GameResultPageState extends State<GameResultPage> {
       },
       child: child,
     );
+  }
+
+  /// Oyun sonu interstitial'ı: yalnızca bu sayfadan çıkarken, [AdPolicy]
+  /// izin verirse ve reklam hazırsa. Sayfa başına en fazla bir kez.
+  Future<void> _maybeShowExitInterstitial() async {
+    if (_exitAdHandled) return;
+    _exitAdHandled = true;
+
+    final isPremium = context.read<IsUserPremiumCubit>().state;
+    if (isPremium) return;
+
+    final cache = AppInterstitials.gameEnd;
+    final adUnitId = AdMobIds.gameEndInterstitial;
+    final analytics = sl<AnalyticsService>();
+    cache.dropIfStale();
+
+    final games = await sl<RateAppRepository>().getGamesCompleted();
+    final reason = AdPolicy.blockReason(
+      isPremium: isPremium,
+      completedGames: games,
+      adReady: cache.isReady,
+    );
+    if (reason != null) {
+      if (reason == 'not_ready') {
+        analytics.logInterstitialFailed(
+          placement: _interstitialPlacement,
+          reason: cache.lastLoadError ?? 'not_ready',
+        );
+      }
+      cache.preload(adUnitId);
+      return;
+    }
+
+    final shown = await cache.showAndAwait(
+      placement: _interstitialPlacement,
+      onDone: () => cache.preload(adUnitId),
+    );
+    if (shown) {
+      analytics.logInterstitialShown(placement: _interstitialPlacement);
+    } else {
+      analytics.logInterstitialFailed(
+        placement: _interstitialPlacement,
+        reason: 'show_failed',
+      );
+    }
+  }
+
+  Future<void> _exitToHome() async {
+    if (_exiting) return;
+    _exiting = true;
+    await _maybeShowExitInterstitial();
+    if (!mounted) return;
+    _navigateToHome(context);
   }
 
   void _navigateToGamePage() =>
@@ -130,6 +190,10 @@ class _GameResultPageState extends State<GameResultPage> {
       if (!rewarded) return;
     }
 
+    if (_exiting) return;
+    _exiting = true;
+    await _maybeShowExitInterstitial();
+    if (!mounted) return;
     _navigateToGamePage();
     if (!context.mounted) return;
     _resetCubits(context);
@@ -155,7 +219,7 @@ class _GameResultPageState extends State<GameResultPage> {
   Widget build(BuildContext context) {
     return WillPopScope(
       onWillPop: () async {
-        _navigateToHome(context);
+        _exitToHome();
         return false;
       },
       child: _withInternetListener(
@@ -192,7 +256,7 @@ class _GameResultPageState extends State<GameResultPage> {
       child: Row(
         children: [
           IconButton(
-            onPressed: () => _navigateToHome(context),
+            onPressed: _exitToHome,
             icon: Icon(Icons.arrow_back, color: Colors.white, size: 28.sp),
           ),
           const Spacer(),

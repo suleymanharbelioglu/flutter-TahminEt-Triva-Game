@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io' show Platform;
-import 'package:ben_kimim/common/widget/ads/blocked_screen_scope.dart';
 import 'package:ben_kimim/common/helper/sound/sound.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
 import 'package:ben_kimim/core/configs/theme/app_color.dart';
@@ -71,7 +70,8 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
     if (pausedAt != null) {
       paused += DateTime.now().difference(pausedAt);
     }
-    final seconds = DateTime.now().difference(started).inSeconds - paused.inSeconds;
+    final seconds =
+        DateTime.now().difference(started).inSeconds - paused.inSeconds;
     return seconds < 0 ? 0 : seconds;
   }
 
@@ -322,22 +322,20 @@ class _GamePageState extends State<GamePage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return BlockedScreenScope(
-      child: WillPopScope(
-        onWillPop: () async {
-          return false;
-        },
-        child: Scaffold(
-          backgroundColor: AppColors.game,
-          body: Stack(
-            children: [
-              _buildAnimatedNames(),
-              _buildBackButton(),
-              _buildScore(),
-              _buildTimer(),
-              if (_isTimeOver) _buildTimeOverOverlay(),
-            ],
-          ),
+    return WillPopScope(
+      onWillPop: () async {
+        return false;
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.game,
+        body: Stack(
+          children: [
+            _buildAnimatedNames(),
+            _buildBackButton(),
+            _buildScore(),
+            _buildTimer(),
+            if (_isTimeOver) _buildTimeOverOverlay(),
+          ],
         ),
       ),
     );

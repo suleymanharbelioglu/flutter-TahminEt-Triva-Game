@@ -3,7 +3,6 @@ import 'package:ben_kimim/core/ads/ads_bootstrap.dart';
 import 'package:ben_kimim/core/analytics/analytics_service.dart';
 import 'package:ben_kimim/core/configs/assets/app_images.dart';
 import 'package:ben_kimim/presentation/bottom_nav/page/bottom_nav.dart';
-import 'package:ben_kimim/presentation/game/bloc/interstitial_scheduler_cubit.dart';
 import 'package:ben_kimim/presentation/splash/bloc/splash_cubit.dart';
 import 'package:ben_kimim/presentation/splash/bloc/splash_state.dart';
 import 'package:ben_kimim/service_locator.dart';
@@ -51,8 +50,6 @@ class _SplashPageState extends State<SplashPage> {
     await AdsBootstrap.initializeAndPreload();
     if (!mounted) return;
 
-    // Geçiş reklamı timer'ı / preload sadece SDK hazır olduktan sonra başlar.
-    context.read<InterstitialSchedulerCubit>().onAdsSdkReady();
     context.read<SplashCubit>().startSplash(context);
   }
 
