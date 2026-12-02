@@ -13,6 +13,8 @@ import 'package:ben_kimim/core/configs/legal_urls.dart';
 import 'package:ben_kimim/core/configs/theme/app_color.dart';
 import 'package:flutter/material.dart';
 import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -759,7 +761,68 @@ class _LegalLinksCard extends StatelessWidget {
               ),
             ],
           ),
+          const _PrivacyOptionsButton(),
         ],
+      ),
+    );
+  }
+}
+
+/// UMP: rıza tercihlerini yeniden açar. Yalnızca GDPR gibi bölgelerde görünür.
+class _PrivacyOptionsButton extends StatefulWidget {
+  const _PrivacyOptionsButton();
+
+  @override
+  State<_PrivacyOptionsButton> createState() => _PrivacyOptionsButtonState();
+}
+
+class _PrivacyOptionsButtonState extends State<_PrivacyOptionsButton> {
+  bool _required = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    if (kIsWeb) return;
+    try {
+      final status = await ConsentInformation.instance
+          .getPrivacyOptionsRequirementStatus();
+      if (!mounted) return;
+      setState(() {
+        _required = status == PrivacyOptionsRequirementStatus.required;
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_required) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(top: 10.h),
+      child: Material(
+        color: AppColors.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12.r),
+        child: InkWell(
+          onTap: () => ConsentForm.showPrivacyOptionsForm((_) {}),
+          borderRadius: BorderRadius.circular(12.r),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 8.w),
+            child: Text(
+              'Reklam Gizliliği Tercihleri',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+                decoration: TextDecoration.underline,
+                decorationColor: AppColors.primary,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
